@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#FFD43B">
+  <title>우리찰또기</title>
+  <link id="dynamicManifest" rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%23FFD43B'/><circle cx='256' cy='272' r='155' fill='%23FFE8CC'/><path d='M256 85 C235 85 225 110 245 122 C265 110 255 85 256 85 Z' fill='%23FF8A3D'/><circle cx='205' cy='255' r='16' fill='%232B2100'/><circle cx='307' cy='255' r='16' fill='%232B2100'/><circle cx='175' cy='295' r='22' fill='%23FFA8A8' opacity='0.7'/><circle cx='337' cy='295' r='22' fill='%23FFA8A8' opacity='0.7'/><path d='M222 315 Q256 348 290 315' stroke='%23D9480F' stroke-width='14' stroke-linecap='round' fill='none'/></svg>">
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #FFF9DB; }
+    iframe { width: 100%; height: 100%; border: none; display: block; }
+  </style>
+</head>
+<body>
+  <iframe id="appFrame" allow="camera; microphone; fullscreen"></iframe>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec";
+    document.getElementById("appFrame").src = WEB_APP_URL;
+
+    (function buildCodeIconManifest() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#FFD43B";
+      ctx.beginPath();
+      ctx.roundRect(0, 0, 512, 512, 112);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFE8CC";
+      ctx.beginPath();
+      ctx.arc(256, 272, 155, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#FF8A3D";
+      ctx.lineWidth = 18;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(256, 118);
+      ctx.quadraticCurveTo(230, 80, 275, 88);
+      ctx.stroke();
+
+      ctx.fillStyle = "#2B2100";
+      ctx.beginPath();
+      ctx.arc(205, 255, 16, 0, Math.PI * 2);
+      ctx.arc(307, 255, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 135, 135, 0.65)";
+      ctx.beginPath();
+      ctx.arc(175, 295, 22, 0, Math.PI * 2);
+      ctx.arc(337, 295, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#D9480F";
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(256, 305, 36, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      const pngDataUrl = canvas.toDataURL("image/png");
+      const appleIcon = document.createElement("link");
+      appleIcon.rel = "apple-touch-icon";
+      appleIcon.href = pngDataUrl;
+      document.head.appendChild(appleIcon);
+
+      const manifestObj = {
+        name: "우리찰또기 가족 앨범",
+        short_name: "우리찰또기",
+        start_url: location.href,
+        display: "standalone",
+        background_color: "#FFF9DB",
+        theme_color: "#FFD43B",
+        icons: [
+          {
+            src: pngDataUrl,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+      document.getElementById("dynamicManifest").href = URL.createObjectURL(blob);
+    })();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js");
+    }
+  </script>
+</body>
+</html>
