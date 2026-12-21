@@ -90,6 +90,42 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js");
     }
+    window.addEventListener("message", function(e) {
+    if (!e.data || e.data.type !== "START_VOICE") return;
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var frame = document.getElementById("appFrame");
+    if (!SR) {
+      if (frame && frame.contentWindow) {
+        frame.contentWindow.postMessage({ type: "VOICE_ERROR", error: "이 브라우저는 음성 인식을 지원하지 않습니다." }, "*");
+      }
+      return;
+    }
+    var rec = new SR();
+    rec.lang = "ko-KR";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = function() {
+      if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: "VOICE_STATE", listening: true }, "*");
+    };
+    rec.onend = function() {
+      if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: "VOICE_STATE", listening: false }, "*");
+    };
+    rec.onerror = function(ev) {
+      if (frame && frame.contentWindow) {
+        frame.contentWindow.postMessage({ type: "VOICE_ERROR", error: ev.error || "마이크 권한을 확인해 주세요." }, "*");
+      }
+    };
+    rec.onresult = function(ev) {
+      var tr = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+      if (tr && frame && frame.contentWindow) {
+        frame.contentWindow.postMessage({ type: "VOICE_RESULT", text: tr }, "*");
+      }
+    };
+    rec.start();
+  });
   </script>
+  
+  
 </body>
 </html>
