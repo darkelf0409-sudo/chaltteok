@@ -97,24 +97,34 @@
     vBox.innerHTML =
       '<div id="vStatus" style="font-size:14px;font-weight:700;color:#e03131;margin-bottom:8px;"></div>' +
       '<div id="vText" style="font-size:15px;color:#212529;min-height:22px;margin-bottom:10px;word-break:break-word;"></div>' +
-      '<div style="display:flex;gap:8px;justify-content:center;">' +
-        '<button id="vCopy" type="button" style="display:none;background:#ff6b6b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">복사하기</button>' +
-        '<button id="vClose" type="button" style="background:#f1f3f5;color:#495057;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">닫기</button>' +
+      '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+        '<button id="vSend" type="button" style="display:none;background:#ff6b6b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">앱에 바로 넣기</button>' +
+        '<button id="vCopy" type="button" style="display:none;background:#fff5f5;color:#e03131;border:1px solid #ffc9c9;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;">복사</button>' +
+        '<button id="vClose" type="button" style="background:#f1f3f5;color:#495057;border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;">닫기</button>' +
       '</div>';
     document.body.appendChild(vBox);
 
     var vStatus = document.getElementById("vStatus");
     var vText = document.getElementById("vText");
+    var vSend = document.getElementById("vSend");
     var vCopy = document.getElementById("vCopy");
     var vClose = document.getElementById("vClose");
     var lastVoiceText = "";
 
     vClose.addEventListener("click", function() { vBox.style.display = "none"; });
+
+    vSend.addEventListener("click", function() {
+      if (!lastVoiceText) return;
+      sendToApp({ type: "VOICE_RESULT", text: lastVoiceText });
+      vStatus.textContent = "앱으로 전송했습니다!";
+      setTimeout(function() { vBox.style.display = "none"; }, 600);
+    });
+
     vCopy.addEventListener("click", function() {
       if (!lastVoiceText) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(lastVoiceText).then(function() {
-          vStatus.textContent = "복사 완료! 메모 칸에 붙여 넣으세요.";
+          vStatus.textContent = "복사 완료!";
         });
       } else {
         var ta = document.createElement("textarea");
@@ -123,7 +133,7 @@
         ta.select();
         document.execCommand("copy");
         document.body.removeChild(ta);
-        vStatus.textContent = "복사 완료! 메모 칸에 붙여 넣으세요.";
+        vStatus.textContent = "복사 완료!";
       }
     });
 
@@ -143,6 +153,7 @@
       if (!e.data || e.data.type !== "START_VOICE") return;
       lastVoiceText = "";
       vBox.style.display = "block";
+      vSend.style.display = "none";
       vCopy.style.display = "none";
       vStatus.textContent = "🎤 준비 중...";
       vText.textContent = "마이크 연결 중...";
@@ -180,6 +191,7 @@
           lastVoiceText = tr;
           vStatus.textContent = "인식 완료!";
           vText.textContent = tr;
+          vSend.style.display = "inline-block";
           vCopy.style.display = "inline-block";
           sendToApp({ type: "VOICE_RESULT", text: tr });
         }
