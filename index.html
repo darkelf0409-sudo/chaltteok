@@ -90,101 +90,107 @@
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js");
     }
-var vBox = document.createElement("div");
-  vBox.id = "voiceBox";
-  vBox.style.cssText = "display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:2px solid #ff6b6b;border-radius:16px;padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.2);width:88%;max-width:380px;font-family:sans-serif;text-align:center;";
-  vBox.innerHTML =
-    '<div id="vStatus" style="font-size:14px;font-weight:700;color:#e03131;margin-bottom:8px;"></div>' +
-    '<div id="vText" style="font-size:15px;color:#212529;min-height:22px;margin-bottom:10px;word-break:break-word;"></div>' +
-    '<div style="display:flex;gap:8px;justify-content:center;">' +
-      '<button id="vCopy" type="button" style="display:none;background:#ff6b6b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">복사하기</button>' +
-      '<button id="vClose" type="button" style="background:#f1f3f5;color:#495057;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">닫기</button>' +
-    '</div>';
-  document.body.appendChild(vBox);
 
-  var vStatus = document.getElementById("vStatus");
-  var vText = document.getElementById("vText");
-  var vCopy = document.getElementById("vCopy");
-  var vClose = document.getElementById("vClose");
-  var lastVoiceText = "";
+    var vBox = document.createElement("div");
+    vBox.id = "voiceBox";
+    vBox.style.cssText = "display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:2px solid #ff6b6b;border-radius:16px;padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.2);width:88%;max-width:380px;font-family:sans-serif;text-align:center;";
+    vBox.innerHTML =
+      '<div id="vStatus" style="font-size:14px;font-weight:700;color:#e03131;margin-bottom:8px;"></div>' +
+      '<div id="vText" style="font-size:15px;color:#212529;min-height:22px;margin-bottom:10px;word-break:break-word;"></div>' +
+      '<div style="display:flex;gap:8px;justify-content:center;">' +
+        '<button id="vCopy" type="button" style="display:none;background:#ff6b6b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">복사하기</button>' +
+        '<button id="vClose" type="button" style="background:#f1f3f5;color:#495057;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">닫기</button>' +
+      '</div>';
+    document.body.appendChild(vBox);
 
-  vClose.addEventListener("click", function() { vBox.style.display = "none"; });
-  vCopy.addEventListener("click", function() {
-    if (!lastVoiceText) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(lastVoiceText).then(function() {
+    var vStatus = document.getElementById("vStatus");
+    var vText = document.getElementById("vText");
+    var vCopy = document.getElementById("vCopy");
+    var vClose = document.getElementById("vClose");
+    var lastVoiceText = "";
+
+    vClose.addEventListener("click", function() { vBox.style.display = "none"; });
+    vCopy.addEventListener("click", function() {
+      if (!lastVoiceText) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastVoiceText).then(function() {
+          vStatus.textContent = "복사 완료! 메모 칸에 붙여 넣으세요.";
+        });
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = lastVoiceText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
         vStatus.textContent = "복사 완료! 메모 칸에 붙여 넣으세요.";
-      });
-    } else {
-      var ta = document.createElement("textarea");
-      ta.value = lastVoiceText;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      vStatus.textContent = "복사 완료! 메모 칸에 붙여 넣으세요.";
-    }
-  });
-
-  function sendToApp(msg) {
-    var frame = document.getElementById("appFrame");
-    if (!frame || !frame.contentWindow) return;
-    frame.contentWindow.postMessage(msg, "*");
-    try {
-      var frames = frame.contentWindow.frames;
-      for (var i = 0; i < frames.length; i++) {
-        try { frames[i].postMessage(msg, "*"); } catch (err) {}
       }
-    } catch (err) {}
-  }
+    });
 
-  window.addEventListener("message", function(e) {
-    if (!e.data || e.data.type !== "START_VOICE") return;
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    vBox.style.display = "block";
-    vCopy.style.display = "none";
-    vText.textContent = "";
-
-    if (!SR) {
-      vStatus.textContent = "이 브라우저는 음성 인식을 지원하지 않습니다.";
-      sendToApp({ type: "VOICE_ERROR", error: "미지원 브라우저" });
-      return;
+    function sendToApp(msg) {
+      var frame = document.getElementById("appFrame");
+      if (!frame || !frame.contentWindow) return;
+      frame.contentWindow.postMessage(msg, "*");
+      try {
+        var frames = frame.contentWindow.frames;
+        for (var i = 0; i < frames.length; i++) {
+          try { frames[i].postMessage(msg, "*"); } catch (err) {}
+        }
+      } catch (err) {}
     }
 
-    var rec = new SR();
-    rec.lang = "ko-KR";
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
+    window.addEventListener("message", function(e) {
+      if (!e.data || e.data.type !== "START_VOICE") return;
+      lastVoiceText = "";
+      vBox.style.display = "block";
+      vCopy.style.display = "none";
+      vStatus.textContent = "🎤 준비 중...";
+      vText.textContent = "마이크 연결 중...";
 
-    rec.onstart = function() {
-      vStatus.textContent = "🎤 듣고 있어요... 말씀해 주세요";
-      sendToApp({ type: "VOICE_STATE", listening: true });
-    };
-    rec.onend = function() {
-      sendToApp({ type: "VOICE_STATE", listening: false });
-    };
-    rec.onerror = function(ev) {
-      vStatus.textContent = "오류: " + (ev.error || "마이크 권한을 확인해 주세요.");
-      sendToApp({ type: "VOICE_ERROR", error: ev.error || "마이크 권한 확인" });
-    };
-    rec.onresult = function(ev) {
-      var tr = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
-      if (tr) {
-        lastVoiceText = tr;
-        vStatus.textContent = "인식 완료!";
-        vText.textContent = tr;
-        vCopy.style.display = "inline-block";
-        sendToApp({ type: "VOICE_RESULT", text: tr });
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        vStatus.textContent = "이 브라우저는 음성 인식을 지원하지 않습니다.";
+        vText.textContent = "";
+        sendToApp({ type: "VOICE_ERROR", error: "미지원 브라우저" });
+        return;
       }
-    };
-    try {
-      rec.start();
-    } catch (err) {
-      vStatus.textContent = "시작 오류: " + err.message;
-    }
-  });
+
+      var rec = new SR();
+      rec.lang = "ko-KR";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+
+      rec.onstart = function() {
+        vStatus.textContent = "🎤 듣고 있어요... 말씀해 주세요";
+        vText.textContent = "";
+        sendToApp({ type: "VOICE_STATE", listening: true });
+      };
+      rec.onend = function() {
+        if (!lastVoiceText) vStatus.textContent = "인식 종료 (다시 눌러보세요)";
+        sendToApp({ type: "VOICE_STATE", listening: false });
+      };
+      rec.onerror = function(ev) {
+        vStatus.textContent = "오류: " + (ev.error || "마이크 권한을 확인해 주세요.");
+        vText.textContent = "";
+        sendToApp({ type: "VOICE_ERROR", error: ev.error || "마이크 권한 확인" });
+      };
+      rec.onresult = function(ev) {
+        var tr = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+        if (tr) {
+          lastVoiceText = tr;
+          vStatus.textContent = "인식 완료!";
+          vText.textContent = tr;
+          vCopy.style.display = "inline-block";
+          sendToApp({ type: "VOICE_RESULT", text: tr });
+        }
+      };
+      try {
+        rec.start();
+      } catch (err) {
+        vStatus.textContent = "시작 오류: " + err.message;
+        vText.textContent = "";
+      }
+    });
   </script>
-  
-  
 </body>
 </html>
