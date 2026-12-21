@@ -95,66 +95,119 @@
     vBox.id = "voiceBox";
     vBox.style.cssText = "display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:2px solid #ff6b6b;border-radius:16px;padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.2);width:88%;max-width:380px;font-family:sans-serif;text-align:center;";
     vBox.innerHTML =
-      '<div id="vStatus" style="font-size:14px;font-weight:700;color:#e03131;margin-bottom:8px;"></div>' +
-      '<div id="vText" style="font-size:15px;color:#212529;min-height:22px;margin-bottom:10px;word-break:break-word;"></div>' +
+      '<div id="vStatus" style="font-size:14px;font-weight:700;color:#e03131;margin-bottom:6px;"></div>' +
+      '<div id="vText" style="font-size:15px;color:#212529;min-height:22px;margin-bottom:6px;word-break:break-word;"></div>' +
+      '<div id="vParsed" style="font-size:12px;color:#495057;background:#fff9db;border-radius:8px;padding:6px 8px;margin-bottom:10px;display:none;"></div>' +
       '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
-        '<button id="vSend" type="button" style="display:none;background:#ff6b6b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">앱에 바로 넣기</button>' +
-        '<button id="vCopy" type="button" style="display:none;background:#fff5f5;color:#e03131;border:1px solid #ffc9c9;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;">복사</button>' +
+        '<button id="vSaveNow" type="button" style="display:none;background:#ff6b6b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">시트에 바로 저장</button>' +
         '<button id="vClose" type="button" style="background:#f1f3f5;color:#495057;border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;">닫기</button>' +
       '</div>';
     document.body.appendChild(vBox);
 
     var vStatus = document.getElementById("vStatus");
     var vText = document.getElementById("vText");
-    var vSend = document.getElementById("vSend");
-    var vCopy = document.getElementById("vCopy");
+    var vParsed = document.getElementById("vParsed");
+    var vSaveNow = document.getElementById("vSaveNow");
     var vClose = document.getElementById("vClose");
-    var lastVoiceText = "";
+    var lastParsed = null;
+    var savedAppCode = "";
 
     vClose.addEventListener("click", function() { vBox.style.display = "none"; });
 
-    vSend.addEventListener("click", function() {
-      if (!lastVoiceText) return;
-      sendToApp({ type: "VOICE_RESULT", text: lastVoiceText });
-      vStatus.textContent = "앱으로 전송했습니다!";
-      setTimeout(function() { vBox.style.display = "none"; }, 600);
-    });
-
-    vCopy.addEventListener("click", function() {
-      if (!lastVoiceText) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(lastVoiceText).then(function() {
-          vStatus.textContent = "복사 완료!";
-        });
-      } else {
-        var ta = document.createElement("textarea");
-        ta.value = lastVoiceText;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-        vStatus.textContent = "복사 완료!";
-      }
-    });
-
-    function sendToApp(msg) {
-      var frame = document.getElementById("appFrame");
-      if (!frame || !frame.contentWindow) return;
-      frame.contentWindow.postMessage(msg, "*");
-      try {
-        var frames = frame.contentWindow.frames;
-        for (var i = 0; i < frames.length; i++) {
-          try { frames[i].postMessage(msg, "*"); } catch (err) {}
-        }
-      } catch (err) {}
+    function todayYmd() {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }
+
+    function nowHm() {
+      var d = new Date();
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+
+    function parseVoiceText(text) {
+      var t = String(text || "").trim();
+      var res = { type: "분유", ymd: todayYmd(), startTime: nowHm(), endTime: "", amount: 0, detail: "", memo: t };
+
+      if (t.indexOf("모유") !== -1) res.type = "모유";
+      else if (t.indexOf("분유") !== -1 || t.indexOf("수유") !== -1) res.type = "분유";
+      else if (t.indexOf("이유식") !== -1) res.type = "이유식";
+      else if (t.indexOf("대변") !== -1 || t.indexOf("응가") !== -1 || t.indexOf("똥") !== -1) { res.type = "배변"; res.detail = "대변"; }
+      else if (t.indexOf("소변") !== -1 || t.indexOf("쉬") !== -1 || t.indexOf("오줌") !== -1) { res.type = "배변"; res.detail = "소변"; }
+      else if (t.indexOf("배변") !== -1) res.type = "배변";
+      else if (t.indexOf("낮잠") !== -1 || t.indexOf("밤잠") !== -1 || t.indexOf("수면") !== -1 || t.indexOf("잤") !== -1 || t.indexOf("잠") !== -1) res.type = "수면";
+      else if (t.indexOf("유축") !== -1) res.type = "유축";
+      else if (t.indexOf("투약") !== -1 || t.indexOf("약") !== -1 || t.indexOf("유산균") !== -1 || t.indexOf("비타민") !== -1) res.type = "투약";
+
+      if (t.indexOf("왼쪽") !== -1) res.detail = "왼쪽";
+      else if (t.indexOf("오른쪽") !== -1) res.detail = "오른쪽";
+
+      var mlMatch = t.match(/(\d+)\s*(ml|미리|밀리|씨씨|cc)/i);
+      if (mlMatch) res.amount = Number(mlMatch[1]);
+      else {
+        var minOnly = t.match(/(\d+)\s*분/);
+        if (minOnly && (res.type === "모유" || res.type === "수면" || res.type === "유축")) res.amount = Number(minOnly[1]);
+      }
+
+      var timeMatch = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})\s*시\s*(\d{1,2}|반)?/);
+      if (timeMatch) {
+        var hh = Number(timeMatch[2]);
+        var ap = timeMatch[1] || "";
+        if ((ap === "오후" || ap === "저녁" || ap === "밤") && hh < 12) hh += 12;
+        if ((ap === "오전" || ap === "아침") && hh === 12) hh = 0;
+        var mm = timeMatch[3] === "반" ? 30 : (timeMatch[3] ? Number(timeMatch[3]) : 0);
+        if (hh >= 0 && hh < 24 && mm >= 0 && mm < 60) {
+          res.startTime = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+        }
+      }
+      return res;
+    }
+
+    vSaveNow.addEventListener("click", function() {
+      if (!lastParsed) return;
+      if (!savedAppCode) {
+        savedAppCode = prompt("관리자 접속 코드를 한 번만 입력해 주세요 (기기 저장됨):");
+        if (!savedAppCode) return;
+        try { localStorage.setItem("CHALTTEOK_OUTER_CODE", savedAppCode); } catch (e) {}
+      }
+      vStatus.textContent = "구글 시트에 저장 중...";
+      vSaveNow.disabled = true;
+
+      var payload = Object.assign({ code: savedAppCode, author: "음성기록" }, lastParsed);
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "addCareLog", payload: payload })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        vSaveNow.disabled = false;
+        if (res && res.ok) {
+          vStatus.textContent = "저장 완료! 화면을 새로고침합니다.";
+          var f = document.getElementById("appFrame");
+          if (f) f.src = WEB_APP_URL;
+          setTimeout(function() { vBox.style.display = "none"; }, 900);
+        } else {
+          vStatus.textContent = "저장 실패: " + ((res && res.msg) || "접속 코드 확인");
+          if (res && res.needAuth) {
+            savedAppCode = "";
+            try { localStorage.removeItem("CHALTTEOK_OUTER_CODE"); } catch (e) {}
+          }
+        }
+      })
+      .catch(function(err) {
+        vSaveNow.disabled = false;
+        vStatus.textContent = "통신 오류: " + err.message;
+      });
+    });
+
+    try { savedAppCode = localStorage.getItem("CHALTTEOK_OUTER_CODE") || ""; } catch (e) {}
 
     window.addEventListener("message", function(e) {
       if (!e.data || e.data.type !== "START_VOICE") return;
-      lastVoiceText = "";
+      lastParsed = null;
       vBox.style.display = "block";
-      vSend.style.display = "none";
-      vCopy.style.display = "none";
+      vSaveNow.style.display = "none";
+      vParsed.style.display = "none";
       vStatus.textContent = "🎤 준비 중...";
       vText.textContent = "마이크 연결 중...";
 
@@ -162,7 +215,6 @@
       if (!SR) {
         vStatus.textContent = "이 브라우저는 음성 인식을 지원하지 않습니다.";
         vText.textContent = "";
-        sendToApp({ type: "VOICE_ERROR", error: "미지원 브라우저" });
         return;
       }
 
@@ -173,27 +225,28 @@
 
       rec.onstart = function() {
         vStatus.textContent = "🎤 듣고 있어요... 말씀해 주세요";
-        vText.textContent = "";
-        sendToApp({ type: "VOICE_STATE", listening: true });
+        vText.textContent = "예: 7시 10분에 똥쌌어 / 분유 120미리";
       };
       rec.onend = function() {
-        if (!lastVoiceText) vStatus.textContent = "인식 종료 (다시 눌러보세요)";
-        sendToApp({ type: "VOICE_STATE", listening: false });
+        if (!lastParsed) vStatus.textContent = "인식 종료 (다시 눌러보세요)";
       };
       rec.onerror = function(ev) {
         vStatus.textContent = "오류: " + (ev.error || "마이크 권한을 확인해 주세요.");
         vText.textContent = "";
-        sendToApp({ type: "VOICE_ERROR", error: ev.error || "마이크 권한 확인" });
       };
       rec.onresult = function(ev) {
         var tr = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
         if (tr) {
-          lastVoiceText = tr;
-          vStatus.textContent = "인식 완료!";
+          lastParsed = parseVoiceText(tr);
+          vStatus.textContent = "인식 완료! 아래 내용으로 저장할까요?";
           vText.textContent = tr;
-          vSend.style.display = "inline-block";
-          vCopy.style.display = "inline-block";
-          sendToApp({ type: "VOICE_RESULT", text: tr });
+          vParsed.style.display = "block";
+          vParsed.textContent =
+            "항목: " + lastParsed.type +
+            " | 시간: " + lastParsed.startTime +
+            (lastParsed.amount ? " | 수치: " + lastParsed.amount : "") +
+            (lastParsed.detail ? " | 세부: " + lastParsed.detail : "");
+          vSaveNow.style.display = "inline-block";
         }
       };
       try {
