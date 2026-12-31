@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>우리찰또기</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #FFF9DB; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: #FFF9DB;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
     iframe { width: 100%; height: 100%; border: none; display: block; }
+
     #outerMic {
-      position: fixed; right: 18px; bottom: 78px; z-index: 9999;
+      position: fixed; right: 18px; bottom: 78px; z-index: 9998;
       width: 56px; height: 56px; border-radius: 50%; border: none;
       background: #FA5252; color: #FFF; font-size: 24px;
       box-shadow: 0 4px 14px rgba(250,82,82,0.45);
@@ -19,30 +23,121 @@
     #outerMic.listening { background: #E03131; animation: pulse 1s infinite; }
     @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
     #outerToast {
-      display: none; position: fixed; right: 82px; bottom: 88px; z-index: 9999;
+      display: none; position: fixed; right: 82px; bottom: 88px; z-index: 9998;
       background: #FA5252; color: #FFF; font-size: 12.5px; font-weight: 800;
-      padding: 8px 14px; border-radius: 999px;
+      padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 10px rgba(0,0,0,0.2);
     }
+
+    /* 바깥 페이지 직접 수정 모달 */
+    #vModalBg {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0,0,0,0.65); padding: 16px;
+      align-items: center; justify-content: center; overflow-y: auto;
+    }
+    .v-box {
+      width: 100%; max-width: 400px; background: #FFF; border-radius: 20px;
+      padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); color: #212529;
+    }
+    .v-title { font-size: 16px; font-weight: 800; margin-bottom: 10px; }
+    .v-raw {
+      background: #FFF5F5; color: #E03131; font-size: 12px; font-weight: 700;
+      padding: 8px 10px; border-radius: 10px; margin-bottom: 10px; line-height: 1.4;
+    }
+    .v-label { display: block; font-size: 12px; font-weight: 700; color: #495057; margin: 8px 0 4px; }
+    .v-input {
+      width: 100%; padding: 9px 11px; border: 1px solid #DEE2E6; border-radius: 12px;
+      font-size: 13.5px; background: #F8F9FA; color: #212529;
+    }
+    .v-input:focus { outline: none; border-color: #FF8A3D; background: #FFF; }
+    .v-row { display: flex; gap: 8px; }
+    .v-row > div { flex: 1; }
+    .v-btns { display: flex; gap: 8px; margin-top: 14px; }
+    .v-btn {
+      flex: 1; border: none; border-radius: 12px; padding: 11px;
+      font-size: 13.5px; font-weight: 800; cursor: pointer;
+    }
+    .v-save { background: #FF8A3D; color: #FFF; }
+    .v-cancel { background: #FFF4E6; color: #E8590C; flex: 0.6; }
   </style>
 </head>
 <body>
   <iframe id="appFrame" allow="camera; microphone; autoplay; clipboard-write" src="https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec"></iframe>
 
-  <!-- 바깥 페이지에 직접 놓인 마이크 버튼 (이중 iframe 차단 우회) -->
   <div id="outerToast">··· 듣고 있어요...</div>
   <button id="outerMic" type="button" title="음성으로 기록">🎤</button>
 
+  <!-- 음성 인식 결과 직접 수정 모달 -->
+  <div id="vModalBg">
+    <div class="v-box">
+      <div class="v-title">🎤 음성 기록 확인 및 수정</div>
+      <div class="v-raw" id="vRawText"></div>
+
+      <label class="v-label">종류</label>
+      <select id="vType" class="v-input">
+        <option value="모유">모유</option>
+        <option value="분유">분유</option>
+        <option value="이유식">이유식</option>
+        <option value="배변">배변</option>
+        <option value="수면">수면</option>
+        <option value="유축">유축</option>
+        <option value="투약">투약</option>
+        <option value="체온">체온</option>
+      </select>
+
+      <label class="v-label">날짜</label>
+      <input id="vYmd" type="date" class="v-input">
+
+      <div class="v-row">
+        <div>
+          <label class="v-label">시작 시간</label>
+          <input id="vStart" type="time" class="v-input">
+        </div>
+        <div>
+          <label class="v-label">종료 시간 (선택)</label>
+          <input id="vEnd" type="time" class="v-input">
+        </div>
+      </div>
+
+      <div class="v-row">
+        <div>
+          <label class="v-label">수치 (ml / 분 / °C)</label>
+          <input id="vAmount" type="number" step="0.1" inputmode="decimal" class="v-input" placeholder="예: 120 또는 36.8">
+        </div>
+        <div>
+          <label class="v-label">세부 (대변/왼쪽 등)</label>
+          <input id="vDetail" class="v-input">
+        </div>
+      </div>
+
+      <label class="v-label">메모</label>
+      <input id="vMemo" class="v-input">
+
+      <label class="v-label">관리자 코드</label>
+      <input id="vCode" type="password" inputmode="numeric" class="v-input" placeholder="예: 361800">
+
+      <div class="v-btns">
+        <button type="button" id="vSaveBtn" class="v-btn v-save">시트에 저장</button>
+        <button type="button" id="vCloseBtn" class="v-btn v-cancel">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function() {
+      var API_URL = "https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec";
+      var CODE_KEY = "CHALTTEOK_OUTER_ADMIN_CODE";
+
       var frame = document.getElementById("appFrame");
       var micBtn = document.getElementById("outerMic");
       var toast = document.getElementById("outerToast");
+      var modalBg = document.getElementById("vModalBg");
       var recognition = null;
       var listening = false;
-      var innerWindow = null;
+      var guardArmed = false;
+
+      function el(id) { return document.getElementById(id); }
 
       // 1. 뒤로 가기 종료 확인
-      var guardArmed = false;
       function armBackGuard() {
         try {
           if (!guardArmed) {
@@ -54,8 +149,12 @@
       armBackGuard();
       window.addEventListener("pointerdown", armBackGuard, { once: true, passive: true });
       window.addEventListener("touchstart", armBackGuard, { once: true, passive: true });
-
       window.addEventListener("popstate", function() {
+        if (modalBg.style.display === "flex") {
+          modalBg.style.display = "none";
+          try { history.pushState({ root: true }, "", location.href); } catch (e) {}
+          return;
+        }
         if (confirm("앱을 종료할까요?")) {
           history.back();
         } else {
@@ -63,81 +162,87 @@
         }
       });
 
-      // 2. 앱(iframe)으로 결과 전달
-      function sendToApp(msg) {
-        try {
-          if (innerWindow && typeof innerWindow.postMessage === "function") {
-            innerWindow.postMessage(msg, "*");
-          }
-        } catch (e) {}
-        try {
-          if (frame && frame.contentWindow) {
-            frame.contentWindow.postMessage(msg, "*");
-          }
-        } catch (e) {}
+      function todayYmd() {
+        var d = new Date();
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+      function shiftYmd(ymd, diff) {
+        var d = new Date((ymd || todayYmd()) + "T12:00:00");
+        d.setDate(d.getDate() + diff);
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+      function nowHm() {
+        var d = new Date();
+        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
       }
 
-      function startVoice() {
-        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SR) {
-          alert("이 브라우저는 음성 인식을 지원하지 않습니다.");
-          return;
-        }
-        if (listening && recognition) {
-          try { recognition.stop(); } catch (e) {}
-          return;
-        }
+      // 2. 음성 텍스트 정밀 파싱 ("한 시간 전", "30분 전", "100mm" 등)
+      function parseVoiceText(text) {
+        var raw = String(text || "").trim();
+        var t = raw
+          .replace(/한\s*시간/g, "1시간")
+          .replace(/두\s*시간/g, "2시간")
+          .replace(/세\s*시간/g, "3시간")
+          .replace(/네\s*시간/g, "4시간")
+          .replace(/다섯\s*시간/g, "5시간")
+          .replace(/여섯\s*시간/g, "6시간")
+          .replace(/반\s*시간/g, "30분");
 
-        recognition = new SR();
-        recognition.lang = "ko-KR";
-        recognition.interimResults = false;
-        recognition.maxAlternatives = 1;
+        var now = new Date();
+        var target = new Date(now.getTime());
+        var res = {
+          raw: raw, type: "분유", ymd: todayYmd(),
+          startTime: nowHm(), endTime: "", amount: "", detail: "", memo: ""
+        };
 
-        recognition.onstart = function() {
-          listening = true;
-          micBtn.classList.add("listening");
-          toast.style.display = "block";
-        };
-        recognition.onend = function() {
-          listening = false;
-          micBtn.classList.remove("listening");
-          toast.style.display = "none";
-        };
-        recognition.onerror = function(e) {
-          listening = false;
-          micBtn.classList.remove("listening");
-          toast.style.display = "none";
-          alert("음성 인식 오류: " + ((e && e.error) ? e.error : "알 수 없음"));
-        };
-        recognition.onresult = function(e) {
-          var text = "";
-          if (e.results && e.results[0] && e.results[0][0]) {
-            text = e.results[0][0].transcript;
+        if (t.indexOf("체온") !== -1 || t.indexOf("열") !== -1 || t.indexOf("도") !== -1) res.type = "체온";
+        else if (t.indexOf("모유") !== -1) res.type = "모유";
+        else if (t.indexOf("분유") !== -1 || t.indexOf("수유") !== -1) res.type = "분유";
+        else if (t.indexOf("이유식") !== -1) res.type = "이유식";
+        else if (t.indexOf("대변") !== -1 || t.indexOf("응가") !== -1 || t.indexOf("똥") !== -1) { res.type = "배변"; res.detail = "대변"; }
+        else if (t.indexOf("소변") !== -1 || t.indexOf("쉬") !== -1 || t.indexOf("오줌") !== -1) { res.type = "배변"; res.detail = "소변"; }
+        else if (t.indexOf("배변") !== -1) res.type = "배변";
+        else if (t.indexOf("수면") !== -1 || t.indexOf("잤") !== -1 || t.indexOf("잠") !== -1) res.type = "수면";
+        else if (t.indexOf("유축") !== -1) res.type = "유축";
+        else if (t.indexOf("투약") !== -1 || t.indexOf("약") !== -1 || t.indexOf("유산균") !== -1) res.type = "투약";
+
+        if (t.indexOf("왼쪽") !== -1) res.detail = "왼쪽";
+        else if (t.indexOf("오른쪽") !== -1) res.detail = "오른쪽";
+
+        var relApplied = false;
+        var hrMinBefore = t.match(/(\d+)\s*시간\s*(반|\d+\s*분)?\s*전/);
+        var minBefore = t.match(/(\d+)\s*분\s*전/);
+        if (hrMinBefore) {
+          var minusMin = Number(hrMinBefore[1]) * 60;
+          if (hrMinBefore[2]) {
+            minusMin += (hrMinBefore[2].indexOf("반") !== -1 ? 30 : Number(hrMinBefore[2].replace(/[^0-9]/g, "")));
           }
-          if (text) {
-            sendToApp({ type: "VOICE_RESULT", text: text });
+          target = new Date(now.getTime() - minusMin * 60000);
+          relApplied = true;
+        } else if (minBefore) {
+          target = new Date(now.getTime() - Number(minBefore[1]) * 60000);
+          relApplied = true;
+        }
+
+        if (relApplied) {
+          res.ymd = target.getFullYear() + "-" + String(target.getMonth() + 1).padStart(2, "0") + "-" + String(target.getDate()).padStart(2, "0");
+          res.startTime = String(target.getHours()).padStart(2, "0") + ":" + String(target.getMinutes()).padStart(2, "0");
+        } else {
+          if (t.indexOf("어제") !== -1) res.ymd = shiftYmd(todayYmd(), -1);
+          var timeMatch = t.match(/(새벽|아침|오전|점심|오후|저녁|밤)?\s*(\d{1,2})\s*시\s*(\d{1,2}|반)?/);
+          if (timeMatch) {
+            var ap = timeMatch[1] || "", hh = Number(timeMatch[2]);
+            if ((ap === "오후" || ap === "저녁" || ap === "밤") && hh < 12) hh += 12;
+            if ((ap === "새벽" || ap === "오전") && hh === 12) hh = 0;
+            var mm = timeMatch[3] === "반" ? 30 : (timeMatch[3] ? Number(timeMatch[3]) : 0);
+            if (hh >= 0 && hh < 24 && mm >= 0 && mm < 60) {
+              res.startTime = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+            }
           }
-        };
-
-        try {
-          recognition.start();
-        } catch (err) {
-          listening = false;
-          alert("마이크 실행 실패: " + err.message);
         }
-      }
 
-      // 바깥 버튼 직접 클릭 -> 통신 없이 즉시 실행!
-      micBtn.addEventListener("click", startVoice);
-
-      // 안쪽 iframe에서 혹시 신호를 보낼 경우도 대비
-      window.addEventListener("message", function(e) {
-        if (e.source && e.source !== window) innerWindow = e.source;
-        if (e.data && e.data.type === "START_VOICE") {
-          startVoice();
-        }
-      });
-    })();
-  </script>
-</body>
-</html>
+        if (res.type === "체온") {
+          var tempMatch = t.match(/(3[5-9]|4[0-2])(\.\d+)?/);
+          if (tempMatch) res.amount = tempMatch[0];
+        } else {
+          var mlMatch = t
