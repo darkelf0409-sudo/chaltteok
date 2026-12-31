@@ -13,11 +13,12 @@
     iframe { width: 100%; height: 100%; border: none; display: block; }
 
     #outerMic {
+      display: none; /* 기본 숨김: 일기/수유텀 탭에서만 표시 */
       position: fixed; right: 18px; bottom: 78px; z-index: 9998;
       width: 56px; height: 56px; border-radius: 50%; border: none;
       background: #FA5252; color: #FFF; font-size: 24px;
       box-shadow: 0 4px 14px rgba(250,82,82,0.45);
-      display: flex; align-items: center; justify-content: center;
+      align-items: center; justify-content: center;
       cursor: pointer;
     }
     #outerMic.listening { background: #E03131; animation: pulse 1s infinite; }
@@ -66,7 +67,6 @@
   <div id="outerToast">··· 듣고 있어요...</div>
   <button id="outerMic" type="button" title="음성으로 기록">🎤</button>
 
-  <!-- 음성 인식 결과 직접 수정 모달 -->
   <div id="vModalBg">
     <div class="v-box">
       <div class="v-title">🎤 음성 기록 확인 및 수정</div>
@@ -127,7 +127,6 @@
       var API_URL = "https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec";
       var CODE_KEY = "CHALTTEOK_OUTER_ADMIN_CODE";
 
-      var frame = document.getElementById("appFrame");
       var micBtn = document.getElementById("outerMic");
       var toast = document.getElementById("outerToast");
       var modalBg = document.getElementById("vModalBg");
@@ -245,4 +244,146 @@
           var tempMatch = t.match(/(3[5-9]|4[0-2])(\.\d+)?/);
           if (tempMatch) res.amount = tempMatch[0];
         } else {
-          var mlMatch = t
+          var mlMatch = t.match(/(\d+)\s*(ml|mm|미리|밀리|씨씨|cc)/i);
+          if (mlMatch) res.amount = mlMatch[1];
+        }
+        return res;
+      }
+
+      function openEditModal(text) {
+        var p = parseVoiceText(text);
+        el("vRawText").innerText = "인식된 문장: \"" + p.raw + "\"";
+        el("vType").value = p.type;
+        el("vYmd").value = p.ymd;
+        el("vStart").value = p.startTime;
+        el("vEnd").value = p.endTime;
+        el("vAmount").value = p.amount;
+        el("vDetail").value = p.detail;
+        el("vMemo").value = p.memo;
+        try {
+          el("vCode").value = localStorage.getItem(CODE_KEY) || "361800";
+        } catch (e) {
+          el("vCode").value = "361800";
+        }
+        modalBg.style.display = "flex";
+      }
+
+      // 3. 시트에 직접 저장
+      el("vCloseBtn").addEventListener("click", function() {
+        modalBg.style.display = "none";
+      });
+      el("vSaveBtn").addEventListener("click", async function() {
+        var code = (el("vCode").value || "").trim();
+        if (!code) { alert("관리자 코드를 입력해 주세요."); return; }
+        try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
+
+        var btn = el("vSaveBtn");
+        btn.disabled = true;
+        btn.innerText = "저장 중...";
+
+        var payload = {
+          code: code,
+          type: el("vType").value,
+          ymd: el("vYmd").value || todayYmd(),
+          startTime: el("vStart").value || nowHm(),
+          endTime: el("vEnd").value || "",
+          amount: Number(el("vAmount").value) || 0,
+          detail: el("vDetail").value.trim(),
+          memo: el("vMemo").value.trim(),
+          author: ""
+        };
+
+        try {
+          var r = await fetch(API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "addCareLog", payload: payload })
+          });
+          var res = await r.json();
+          if (res && res.ok) {
+            modalBg.style.display = "none";
+            alert("저장되었습니다! 상단 새로고침(🔄)을 누르면 목록에 반영됩니다.");
+          } else {
+            alert((res && res.msg) || "저장 실패");
+          }
+        } catch (err) {
+          alert("저장 오류: " + (err && err.message ? err.message : String(err)));
+        } finally {
+          btn.disabled = false;
+          btn.innerText = "시트에 저장";
+        }
+      });
+
+      // 4. 음성 인식 실행
+      function resetMicUi() {
+        listening = false;
+        micBtn.classList.remove("listening");
+        toast.style.display = "none";
+      }
+
+      function startVoice() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          alert("이 브라우저는 음성 인식을 지원하지 않습니다.");
+          return;
+        }
+        if (listening && recognition) {
+          try { recognition.stop(); } catch (e) {}
+          resetMicUi();
+          return;
+        }
+        if (recognition) {
+          try { recognition.abort(); } catch (e) {}
+          recognition = null;
+        }
+
+        recognition = new SR();
+        recognition.lang = "ko-KR";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = function() {
+          listening = true;
+          micBtn.classList.add("listening");
+          toast.style.display = "block";
+        };
+        recognition.onend = function() {
+          resetMicUi();
+        };
+        recognition.onerror = function(e) {
+          resetMicUi();
+          alert("음성 인식 오류: " + ((e && e.error) ? e.error : "알 수 없음"));
+        };
+        recognition.onresult = function(e) {
+          var text = "";
+          if (e.results && e.results[0] && e.results[0][0]) {
+            text = e.results[0][0].transcript;
+          }
+          if (text) {
+            openEditModal(text);
+          } else {
+            alert("말한 내용이 인식되지 않았습니다. 다시 눌러서 말씀해 주세요.");
+          }
+        };
+
+        try {
+          recognition.start();
+        } catch (err) {
+          resetMicUi();
+          alert("마이크 실행 실패: " + err.message);
+        }
+      }
+
+      micBtn.addEventListener("click", startVoice);
+      window.addEventListener("message", function(e) {
+        if (!e.data) return;
+        if (e.data.type === "START_VOICE") startVoice();
+        if (e.data.type === "SHOW_MIC") {
+          micBtn.style.display = e.data.show ? "flex" : "none";
+          if (!e.data.show) toast.style.display = "none";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
