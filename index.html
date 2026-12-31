@@ -12,15 +12,6 @@
     }
     iframe { width: 100%; height: 100%; border: none; display: block; }
 
-    /* 바깥 페이지 카메라 플로팅 버튼 (타임라인 탭 등에서 표시) */
-    #outerCamBtn {
-      position: fixed; right: 18px; bottom: 78px; z-index: 9997;
-      height: 52px; padding: 0 18px; border-radius: 999px; border: none;
-      background: #FF8A3D; color: #FFF; font-size: 14px; font-weight: 800;
-      box-shadow: 0 4px 14px rgba(255,138,61,0.45);
-      display: flex; align-items: center; gap: 6px; cursor: pointer;
-    }
-
     /* 바깥 페이지 마이크 버튼 (일기/수유텀 탭에서만 표시) */
     #outerMic {
       display: none;
@@ -38,7 +29,7 @@
       padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 10px rgba(0,0,0,0.2);
     }
 
-    /* 바깥 페이지 연속 촬영 & 선택 업로드 카메라 모달 */
+    /* 바깥 페이지 자체 연속 촬영 & 선택 업로드 카메라 모달 */
     #oCamModal {
       display: none; position: fixed; inset: 0; background: #000; z-index: 10000;
       flex-direction: column; justify-content: space-between;
@@ -114,9 +105,6 @@
 <body>
   <iframe id="appFrame" allow="camera; microphone; autoplay; clipboard-write" src="https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec"></iframe>
 
-  <!-- 연속 촬영 직행 버튼 (갤러리 저장 안 함) -->
-  <button id="outerCamBtn" type="button">📷 연속촬영</button>
-
   <!-- 음성 기록 버튼 (일기/수유텀 탭에서만 표시) -->
   <div id="outerToast">··· 듣고 있어요...</div>
   <button id="outerMic" type="button" title="음성으로 기록">🎤</button>
@@ -182,7 +170,6 @@
       var API_URL = "https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec";
       var CODE_KEY = "CHALTTEOK_OUTER_ADMIN_CODE";
 
-      var camBtn = document.getElementById("outerCamBtn");
       var micBtn = document.getElementById("outerMic");
       var toast = document.getElementById("outerToast");
       var oCamModal = document.getElementById("oCamModal");
@@ -194,10 +181,12 @@
       var modalBg = document.getElementById("vModalBg");
 
       var camStream = null, camFacing = "environment", camShots = [], uploading = false;
+      var camCustomDate = "", pendingAdminCode = "";
       var recognition = null, listening = false, guardArmed = false;
 
       function el(id) { return document.getElementById(id); }
       function getAdminCode() {
+        if (pendingAdminCode) return pendingAdminCode;
         try { return localStorage.getItem(CODE_KEY) || "361800"; } catch (e) { return "361800"; }
       }
       function todayYmd() {
@@ -214,14 +203,9 @@
         return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
       }
 
-      // 1. 뒤로 가기 제어 (카메라/모달 열려 있으면 먼저 닫기, 아니면 종료 확인)
+      // 1. 뒤로 가기 제어
       function armBackGuard() {
-        try {
-          if (!guardArmed) {
-            history.pushState({ root: true }, "", location.href);
-            guardArmed = true;
-          }
-        } catch (e) {}
+        try { if (!guardArmed) { history.pushState({ root: true }, "", location.href); guardArmed = true; } } catch (e) {}
       }
       armBackGuard();
       window.addEventListener("pointerdown", armBackGuard, { once: true, passive: true });
@@ -237,19 +221,13 @@
           try { history.pushState({ root: true }, "", location.href); } catch (e) {}
           return;
         }
-        if (confirm("앱을 종료할까요?")) {
-          history.back();
-        } else {
-          try { history.pushState({ root: true }, "", location.href); } catch (e) {}
-        }
+        if (confirm("앱을 종료할까요?")) history.back();
+        else try { history.pushState({ root: true }, "", location.href); } catch (e) {}
       });
 
-      // 2. 바깥 페이지 자체 연속 촬영 카메라 (이중 iframe 차단 우회)
+      // 2. 바깥 페이지 자체 연속 촬영 카메라
       function stopCam() {
-        if (camStream) {
-          camStream.getTracks().forEach(function(t) { t.stop(); });
-          camStream = null;
-        }
+        if (camStream) { camStream.getTracks().forEach(function(t) { t.stop(); }); camStream = null; }
         oCamVideo.srcObject = null;
       }
       function closeCam() {
@@ -289,10 +267,7 @@
           return;
         }
         try {
-          camStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: camFacing } },
-            audio: false
-          });
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camFacing } }, audio: false });
           oCamVideo.srcObject = camStream;
           oCamModal.style.display = "flex";
           renderTray();
@@ -301,14 +276,8 @@
         }
       }
 
-      camBtn.addEventListener("click", function() {
-        camShots = [];
-        openCam("environment");
-      });
       el("oCamClose").addEventListener("click", closeCam);
-      el("oCamSwitch").addEventListener("click", function() {
-        openCam(camFacing === "environment" ? "user" : "environment");
-      });
+      el("oCamSwitch").addEventListener("click", function() { openCam(camFacing === "environment" ? "user" : "environment"); });
       el("oCamShutter").addEventListener("click", function() {
         if (!oCamVideo || !oCamVideo.videoWidth) return;
         var max = 1080, w = oCamVideo.videoWidth, h = oCamVideo.videoHeight;
@@ -317,30 +286,17 @@
         var c = document.createElement("canvas");
         c.width = w; c.height = h;
         c.getContext("2d").drawImage(oCamVideo, 0, 0, w, h);
-        camShots.push({
-          b64: c.toDataURL("image/jpeg", 0.72),
-          name: "cam_" + Date.now() + "_" + camShots.length + ".jpg",
-          mime: "image/jpeg",
-          selected: true
-        });
+        camShots.push({ b64: c.toDataURL("image/jpeg", 0.72), name: "cam_" + Date.now() + "_" + camShots.length + ".jpg", mime: "image/jpeg", selected: true });
         renderTray();
         oCamTray.scrollLeft = oCamTray.scrollWidth;
       });
       oCamTray.addEventListener("click", function(e) {
         var delBtn = e.target.closest(".ocam-del");
-        if (delBtn) {
-          e.stopPropagation();
-          camShots.splice(Number(delBtn.getAttribute("data-i")), 1);
-          renderTray();
-          return;
-        }
+        if (delBtn) { e.stopPropagation(); camShots.splice(Number(delBtn.getAttribute("data-i")), 1); renderTray(); return; }
         var tog = e.target.closest(".ocam-tog");
         if (tog) {
           var idx = Number(tog.getAttribute("data-i"));
-          if (camShots[idx]) {
-            camShots[idx].selected = (camShots[idx].selected === false);
-            renderTray();
-          }
+          if (camShots[idx]) { camShots[idx].selected = (camShots[idx].selected === false); renderTray(); }
         }
       });
       oCamUpload.addEventListener("click", async function() {
@@ -352,6 +308,7 @@
         var code = getAdminCode();
         var memoVal = (el("oCamMemo").value || "").trim();
         var scopeVal = el("oCamScope").value || "전체공개";
+        var useDate = camCustomDate || todayYmd();
         var groupId = shots.length > 1 ? ("grp_" + Date.now()) : "";
         var okCnt = 0;
 
@@ -364,15 +321,8 @@
               body: JSON.stringify({
                 action: "uploadMedia",
                 payload: {
-                  code: code,
-                  base64: shots[i].b64,
-                  fileName: shots[i].name,
-                  mimeType: shots[i].mime,
-                  memo: memoVal,
-                  customDate: todayYmd(),
-                  scope: scopeVal,
-                  groupId: groupId,
-                  skipData: (i !== shots.length - 1)
+                  code: code, base64: shots[i].b64, fileName: shots[i].name, mimeType: shots[i].mime,
+                  memo: memoVal, customDate: useDate, scope: scopeVal, groupId: groupId, skipData: (i !== shots.length - 1)
                 }
               })
             });
@@ -452,14 +402,10 @@
       function openEditModal(text) {
         var p = parseVoiceText(text);
         el("vRawText").innerText = "인식된 문장: \"" + p.raw + "\"";
-        el("vType").value = p.type;
-        el("vYmd").value = p.ymd;
-        el("vStart").value = p.startTime;
-        el("vEnd").value = p.endTime;
-        el("vAmount").value = p.amount;
-        el("vDetail").value = p.detail;
-        el("vMemo").value = p.memo;
-        el("vCode").value = getAdminCode();
+        el("vType").value = p.type; el("vYmd").value = p.ymd;
+        el("vStart").value = p.startTime; el("vEnd").value = p.endTime;
+        el("vAmount").value = p.amount; el("vDetail").value = p.detail;
+        el("vMemo").value = p.memo; el("vCode").value = getAdminCode();
         modalBg.style.display = "flex";
       }
 
@@ -468,8 +414,7 @@
         var code = (el("vCode").value || "").trim();
         if (!code) { alert("관리자 코드를 입력해 주세요."); return; }
         try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
-        var btn = el("vSaveBtn");
-        btn.disabled = true; btn.innerText = "저장 중...";
+        var btn = el("vSaveBtn"); btn.disabled = true; btn.innerText = "저장 중...";
         try {
           var r = await fetch(API_URL, {
             method: "POST",
@@ -485,52 +430,49 @@
             })
           });
           var res = await r.json();
-          if (res && res.ok) {
-            modalBg.style.display = "none";
-            alert("저장되었습니다! 상단 새로고침(🔄)을 누르면 목록에 반영됩니다.");
-          } else { alert((res && res.msg) || "저장 실패"); }
-        } catch (err) {
-          alert("저장 오류: " + err.message);
-        } finally {
-          btn.disabled = false; btn.innerText = "시트에 저장";
-        }
+          if (res && res.ok) { modalBg.style.display = "none"; alert("저장되었습니다! 상단 새로고침(🔄)을 누르면 목록에 반영됩니다."); }
+          else alert((res && res.msg) || "저장 실패");
+        } catch (err) { alert("저장 오류: " + err.message); }
+        finally { btn.disabled = false; btn.innerText = "시트에 저장"; }
       });
 
-      function resetMicUi() {
-        listening = false;
-        micBtn.classList.remove("listening");
-        toast.style.display = "none";
-      }
+      function resetMicUi() { listening = false; micBtn.classList.remove("listening"); toast.style.display = "none"; }
       function startVoice() {
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) { alert("이 브라우저는 음성 인식을 지원하지 않습니다."); return; }
         if (listening && recognition) { try { recognition.stop(); } catch (e) {} resetMicUi(); return; }
         if (recognition) { try { recognition.abort(); } catch (e) {} recognition = null; }
-        recognition = new SR();
-        recognition.lang = "ko-KR";
-        recognition.interimResults = false;
-        recognition.maxAlternatives = 1;
+        recognition = new SR(); recognition.lang = "ko-KR"; recognition.interimResults = false; recognition.maxAlternatives = 1;
         recognition.onstart = function() { listening = true; micBtn.classList.add("listening"); toast.style.display = "block"; };
         recognition.onend = resetMicUi;
         recognition.onerror = function(e) { resetMicUi(); alert("음성 인식 오류: " + ((e && e.error) ? e.error : "알 수 없음")); };
         recognition.onresult = function(e) {
           var text = (e.results && e.results[0] && e.results[0][0]) ? e.results[0][0].transcript : "";
-          if (text) openEditModal(text);
-          else alert("말한 내용이 인식되지 않았습니다.");
+          if (text) openEditModal(text); else alert("말한 내용이 인식되지 않았습니다.");
         };
         try { recognition.start(); } catch (err) { resetMicUi(); alert("마이크 실행 실패: " + err.message); }
       }
       micBtn.addEventListener("click", startVoice);
 
-      // 안쪽 앱 탭 전환에 따라 카메라/마이크 버튼 자동 교대
+      // 안쪽 앱(iframe)에서 보내는 신호 처리
       window.addEventListener("message", function(e) {
         if (!e.data) return;
         if (e.data.type === "START_VOICE") startVoice();
         if (e.data.type === "SHOW_MIC") {
           var showMic = !!e.data.show;
           micBtn.style.display = showMic ? "flex" : "none";
-          camBtn.style.display = showMic ? "none" : "flex";
           if (!showMic) toast.style.display = "none";
+        }
+        if (e.data.type === "OPEN_OUTER_CAM") {
+          if (e.data.code) {
+            pendingAdminCode = e.data.code;
+            try { localStorage.setItem(CODE_KEY, e.data.code); } catch (err) {}
+          }
+          el("oCamMemo").value = e.data.memo || "";
+          el("oCamScope").value = e.data.scope || "전체공개";
+          camCustomDate = e.data.customDate || todayYmd();
+          camShots = [];
+          openCam("environment");
         }
       });
     })();
