@@ -18,6 +18,7 @@
       var frame = document.getElementById("appFrame");
       var recognition = null;
       var listening = false;
+      var lastSource = null; // 신호를 보낸 정확한 안쪽 iframe 기억
       var guardArmed = false;
 
       // 1. 뒤로 가기 종료 확인 (진입 시 + 첫 터치 시 보강)
@@ -41,10 +42,16 @@
         }
       });
 
-      // 2. 음성 인식 (오류 삼킴 제거 + 즉시 알림)
+      // 2. 정확한 대상(lastSource 우선)으로 메시지 회신
       function sendToApp(msg) {
-        if (frame && frame.contentWindow) {
-          frame.contentWindow.postMessage(msg, "*");
+        try {
+          if (lastSource && typeof lastSource.postMessage === "function") {
+            lastSource.postMessage(msg, "*");
+          } else if (frame && frame.contentWindow) {
+            frame.contentWindow.postMessage(msg, "*");
+          }
+        } catch (e) {
+          if (frame && frame.contentWindow) frame.contentWindow.postMessage(msg, "*");
         }
       }
 
@@ -52,7 +59,7 @@
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
           alert("이 브라우저는 음성 인식을 지원하지 않습니다.");
-          sendToApp({ type: "VOICE_ERROR", error: "이 브라우저는 음성 인식을 지원하지 않습니다." });
+          sendToApp({ type: "VOICE_ERROR", error: "미지원 브라우저" });
           return;
         }
         if (listening && recognition) {
@@ -102,6 +109,7 @@
 
       window.addEventListener("message", function(e) {
         if (e.data && e.data.type === "START_VOICE") {
+          lastSource = e.source || null; // 이중 iframe 안쪽 창을 정확히 기억!
           startVoice();
         }
       });
