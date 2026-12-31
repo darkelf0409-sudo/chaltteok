@@ -3,259 +3,87 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#FFD43B">
   <title>우리찰또기</title>
-  <link id="dynamicManifest" rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='112' fill='%23FFD43B'/><circle cx='256' cy='272' r='155' fill='%23FFE8CC'/><path d='M256 85 C235 85 225 110 245 122 C265 110 255 85 256 85 Z' fill='%23FF8A3D'/><circle cx='205' cy='255' r='16' fill='%232B2100'/><circle cx='307' cy='255' r='16' fill='%232B2100'/><circle cx='175' cy='295' r='22' fill='%23FFA8A8' opacity='0.7'/><circle cx='337' cy='295' r='22' fill='%23FFA8A8' opacity='0.7'/><path d='M222 315 Q256 348 290 315' stroke='%23D9480F' stroke-width='14' stroke-linecap='round' fill='none'/></svg>">
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #FFF9DB; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #FFF9DB; }
     iframe { width: 100%; height: 100%; border: none; display: block; }
   </style>
 </head>
 <body>
-  <iframe id="appFrame" allow="camera; microphone; fullscreen"></iframe>
+  <iframe id="appFrame" allow="camera; microphone; autoplay; clipboard-write" src="https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec"></iframe>
 
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxuLadlHeP3a3luktrp9BE4IG0t1kYZEVH0yV3tVDeQOkTI0JMV1yomy3M75T7skGDY/exec";
-    document.getElementById("appFrame").src = WEB_APP_URL;
+    (function() {
+      var frame = document.getElementById("appFrame");
+      var recognition = null;
+      var listening = false;
 
-    (function buildCodeIconManifest() {
-      const canvas = document.createElement("canvas");
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext("2d");
-
-      ctx.fillStyle = "#FFD43B";
-      ctx.beginPath();
-      ctx.roundRect(0, 0, 512, 512, 112);
-      ctx.fill();
-
-      ctx.fillStyle = "#FFE8CC";
-      ctx.beginPath();
-      ctx.arc(256, 272, 155, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "#FF8A3D";
-      ctx.lineWidth = 18;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(256, 118);
-      ctx.quadraticCurveTo(230, 80, 275, 88);
-      ctx.stroke();
-
-      ctx.fillStyle = "#2B2100";
-      ctx.beginPath();
-      ctx.arc(205, 255, 16, 0, Math.PI * 2);
-      ctx.arc(307, 255, 16, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "rgba(255, 135, 135, 0.65)";
-      ctx.beginPath();
-      ctx.arc(175, 295, 22, 0, Math.PI * 2);
-      ctx.arc(337, 295, 22, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "#D9480F";
-      ctx.lineWidth = 14;
-      ctx.beginPath();
-      ctx.arc(256, 305, 36, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.stroke();
-
-      const pngDataUrl = canvas.toDataURL("image/png");
-      const appleIcon = document.createElement("link");
-      appleIcon.rel = "apple-touch-icon";
-      appleIcon.href = pngDataUrl;
-      document.head.appendChild(appleIcon);
-
-      const manifestObj = {
-        name: "우리찰또기 가족 앨범",
-        short_name: "우리찰또기",
-        start_url: location.href,
-        display: "standalone",
-        background_color: "#FFF9DB",
-        theme_color: "#FFD43B",
-        icons: [
-          {
-            src: pngDataUrl,
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "any maskable"
-          }
-        ]
-      };
-      const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
-      document.getElementById("dynamicManifest").href = URL.createObjectURL(blob);
-    })();
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js");
-    }
-
-    var vBox = document.createElement("div");
-    vBox.id = "voiceBox";
-    vBox.style.cssText = "display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;background:#fff;border:2px solid #ff6b6b;border-radius:16px;padding:12px 16px;box-shadow:0 8px 24px rgba(0,0,0,0.2);width:88%;max-width:380px;font-family:sans-serif;text-align:center;";
-    vBox.innerHTML =
-      '<div id="vStatus" style="font-size:14px;font-weight:700;color:#e03131;margin-bottom:6px;"></div>' +
-      '<div id="vText" style="font-size:15px;color:#212529;min-height:22px;margin-bottom:6px;word-break:break-word;"></div>' +
-      '<div id="vParsed" style="font-size:12px;color:#495057;background:#fff9db;border-radius:8px;padding:6px 8px;margin-bottom:10px;display:none;"></div>' +
-      '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
-        '<button id="vSaveNow" type="button" style="display:none;background:#ff6b6b;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">시트에 바로 저장</button>' +
-        '<button id="vClose" type="button" style="background:#f1f3f5;color:#495057;border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;">닫기</button>' +
-      '</div>';
-    document.body.appendChild(vBox);
-
-    var vStatus = document.getElementById("vStatus");
-    var vText = document.getElementById("vText");
-    var vParsed = document.getElementById("vParsed");
-    var vSaveNow = document.getElementById("vSaveNow");
-    var vClose = document.getElementById("vClose");
-    var lastParsed = null;
-    var savedAppCode = "";
-
-    vClose.addEventListener("click", function() { vBox.style.display = "none"; });
-
-    function todayYmd() {
-      var d = new Date();
-      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    }
-
-    function nowHm() {
-      var d = new Date();
-      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-    }
-
-    function parseVoiceText(text) {
-      var t = String(text || "").trim();
-      var res = { type: "분유", ymd: todayYmd(), startTime: nowHm(), endTime: "", amount: 0, detail: "", memo: t };
-
-      if (t.indexOf("모유") !== -1) res.type = "모유";
-      else if (t.indexOf("분유") !== -1 || t.indexOf("수유") !== -1) res.type = "분유";
-      else if (t.indexOf("이유식") !== -1) res.type = "이유식";
-      else if (t.indexOf("대변") !== -1 || t.indexOf("응가") !== -1 || t.indexOf("똥") !== -1) { res.type = "배변"; res.detail = "대변"; }
-      else if (t.indexOf("소변") !== -1 || t.indexOf("쉬") !== -1 || t.indexOf("오줌") !== -1) { res.type = "배변"; res.detail = "소변"; }
-      else if (t.indexOf("배변") !== -1) res.type = "배변";
-      else if (t.indexOf("낮잠") !== -1 || t.indexOf("밤잠") !== -1 || t.indexOf("수면") !== -1 || t.indexOf("잤") !== -1 || t.indexOf("잠") !== -1) res.type = "수면";
-      else if (t.indexOf("유축") !== -1) res.type = "유축";
-      else if (t.indexOf("투약") !== -1 || t.indexOf("약") !== -1 || t.indexOf("유산균") !== -1 || t.indexOf("비타민") !== -1) res.type = "투약";
-
-      if (t.indexOf("왼쪽") !== -1) res.detail = "왼쪽";
-      else if (t.indexOf("오른쪽") !== -1) res.detail = "오른쪽";
-
-      var mlMatch = t.match(/(\d+)\s*(ml|미리|밀리|씨씨|cc)/i);
-      if (mlMatch) res.amount = Number(mlMatch[1]);
-      else {
-        var minOnly = t.match(/(\d+)\s*분/);
-        if (minOnly && (res.type === "모유" || res.type === "수면" || res.type === "유축")) res.amount = Number(minOnly[1]);
-      }
-
-      var timeMatch = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})\s*시\s*(\d{1,2}|반)?/);
-      if (timeMatch) {
-        var hh = Number(timeMatch[2]);
-        var ap = timeMatch[1] || "";
-        if ((ap === "오후" || ap === "저녁" || ap === "밤") && hh < 12) hh += 12;
-        if ((ap === "오전" || ap === "아침") && hh === 12) hh = 0;
-        var mm = timeMatch[3] === "반" ? 30 : (timeMatch[3] ? Number(timeMatch[3]) : 0);
-        if (hh >= 0 && hh < 24 && mm >= 0 && mm < 60) {
-          res.startTime = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
-        }
-      }
-      return res;
-    }
-
-    vSaveNow.addEventListener("click", function() {
-      if (!lastParsed) return;
-      if (!savedAppCode) {
-        savedAppCode = prompt("관리자 접속 코드를 한 번만 입력해 주세요 (기기 저장됨):");
-        if (!savedAppCode) return;
-        try { localStorage.setItem("CHALTTEOK_OUTER_CODE", savedAppCode); } catch (e) {}
-      }
-      vStatus.textContent = "구글 시트에 저장 중...";
-      vSaveNow.disabled = true;
-
-      var payload = Object.assign({ code: savedAppCode, author: "음성기록" }, lastParsed);
-      fetch(WEB_APP_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "addCareLog", payload: payload })
-      })
-      .then(function(r) { return r.json(); })
-      .then(function(res) {
-        vSaveNow.disabled = false;
-        if (res && res.ok) {
-          vStatus.textContent = "저장 완료! 화면을 새로고침합니다.";
-          var f = document.getElementById("appFrame");
-          if (f) f.src = WEB_APP_URL;
-          setTimeout(function() { vBox.style.display = "none"; }, 900);
-        } else {
-          vStatus.textContent = "저장 실패: " + ((res && res.msg) || "접속 코드 확인");
-          if (res && res.needAuth) {
-            savedAppCode = "";
-            try { localStorage.removeItem("CHALTTEOK_OUTER_CODE"); } catch (e) {}
-          }
-        }
-      })
-      .catch(function(err) {
-        vSaveNow.disabled = false;
-        vStatus.textContent = "통신 오류: " + err.message;
-      });
-    });
-
-    try { savedAppCode = localStorage.getItem("CHALTTEOK_OUTER_CODE") || ""; } catch (e) {}
-
-    window.addEventListener("message", function(e) {
-      if (!e.data || e.data.type !== "START_VOICE") return;
-      lastParsed = null;
-      vBox.style.display = "block";
-      vSaveNow.style.display = "none";
-      vParsed.style.display = "none";
-      vStatus.textContent = "🎤 준비 중...";
-      vText.textContent = "마이크 연결 중...";
-
-      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        vStatus.textContent = "이 브라우저는 음성 인식을 지원하지 않습니다.";
-        vText.textContent = "";
-        return;
-      }
-
-      var rec = new SR();
-      rec.lang = "ko-KR";
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-
-      rec.onstart = function() {
-        vStatus.textContent = "🎤 듣고 있어요... 말씀해 주세요";
-        vText.textContent = "예: 7시 10분에 똥쌌어 / 분유 120미리";
-      };
-      rec.onend = function() {
-        if (!lastParsed) vStatus.textContent = "인식 종료 (다시 눌러보세요)";
-      };
-      rec.onerror = function(ev) {
-        vStatus.textContent = "오류: " + (ev.error || "마이크 권한을 확인해 주세요.");
-        vText.textContent = "";
-      };
-      rec.onresult = function(ev) {
-        var tr = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
-        if (tr) {
-          lastParsed = parseVoiceText(tr);
-          vStatus.textContent = "인식 완료! 아래 내용으로 저장할까요?";
-          vText.textContent = tr;
-          vParsed.style.display = "block";
-          vParsed.textContent =
-            "항목: " + lastParsed.type +
-            " | 시간: " + lastParsed.startTime +
-            (lastParsed.amount ? " | 수치: " + lastParsed.amount : "") +
-            (lastParsed.detail ? " | 세부: " + lastParsed.detail : "");
-          vSaveNow.style.display = "inline-block";
-        }
-      };
+      // 1. 뒤로 가기 종료 확인
       try {
-        rec.start();
-      } catch (err) {
-        vStatus.textContent = "시작 오류: " + err.message;
-        vText.textContent = "";
+        history.pushState({ root: true }, "", location.href);
+        window.addEventListener("popstate", function() {
+          if (confirm("앱을 종료할까요?")) {
+            history.back();
+          } else {
+            history.pushState({ root: true }, "", location.href);
+          }
+        });
+      } catch (e) {}
+
+      // 2. 음성 인식 결과를 자체 팝업 없이 바로 앱(iframe)의 수정 모달로 전달
+      function sendToApp(msg) {
+        if (frame && frame.contentWindow) {
+          frame.contentWindow.postMessage(msg, "*");
+        }
       }
-    });
+
+      function startVoice() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          sendToApp({ type: "VOICE_ERROR", error: "이 브라우저는 음성 인식을 지원하지 않습니다." });
+          return;
+        }
+        if (listening && recognition) {
+          recognition.stop();
+          return;
+        }
+        recognition = new SR();
+        recognition.lang = "ko-KR";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = function() {
+          listening = true;
+          sendToApp({ type: "VOICE_STATE", listening: true });
+        };
+        recognition.onend = function() {
+          listening = false;
+          sendToApp({ type: "VOICE_STATE", listening: false });
+        };
+        recognition.onerror = function(e) {
+          listening = false;
+          sendToApp({ type: "VOICE_STATE", listening: false });
+          sendToApp({ type: "VOICE_ERROR", error: e.error || "인식 오류" });
+        };
+        recognition.onresult = function(e) {
+          var text = "";
+          if (e.results && e.results[0] && e.results[0][0]) {
+            text = e.results[0][0].transcript;
+          }
+          if (text) {
+            sendToApp({ type: "VOICE_RESULT", text: text });
+          }
+        };
+        try { recognition.start(); } catch (err) {}
+      }
+
+      window.addEventListener("message", function(e) {
+        if (e.data && e.data.type === "START_VOICE") {
+          startVoice();
+        }
+      });
+    })();
   </script>
 </body>
 </html>
